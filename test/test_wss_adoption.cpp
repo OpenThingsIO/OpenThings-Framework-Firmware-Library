@@ -14,6 +14,8 @@ long secureRandom(long maximum) { return esp_random() % maximum; }
 FakeESP ESP;
 
 const char *cloudTrustAnchors() { return "roots"; }
+static bool ready = true;
+bool cloudSetupReady() { return ready; }
 // Worker model: one slot, result becomes available `latency` ms after start.
 static uint32_t lastId, started, taken, abandoned, startedAt, latency = 1500;
 static bool withSocket = true, inFlight = false;
@@ -95,5 +97,17 @@ int main() {
     run(c, 30000);
     assert(c.connected() && abandoned == 1);
   }
-  puts("PASS WSS socket adoption, failure pacing and cancellation");
+  resetAll();
+  {
+    Client c;
+    ready = false;
+    c.connectSecure("ws.example", 443, "/socket");
+    c.setReconnectInterval(5000);
+    run(c, 900000);
+    assert(started == 0 && attempts.empty());
+    ready = true;
+    run(c, 5010);
+    assert(started == 1);
+  }
+  puts("PASS WSS socket adoption, readiness, failure pacing and cancellation");
 }

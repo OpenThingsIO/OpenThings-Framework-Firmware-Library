@@ -4,6 +4,7 @@
 #error "Recheck secure socket adoption against the new WebSockets client"
 #endif
 extern uint32_t startCloudSocket(const char *, uint16_t);
+extern bool cloudSetupReady();
 extern bool takeCloudSocket(uint32_t, NetworkClientSecure *&);
 extern void abandonCloudSocket(uint32_t);
 void WebsocketClient::abandonSetup() {
@@ -92,6 +93,10 @@ void WebsocketClient::poll() {
     if (_client.isSSL) {
       // Never let loop() allocate a replacement without the time verifier.
       if (!setupId) {
+        if (!cloudSetupReady()) {
+          retry.paused(millis());
+          return;
+        }
         setupId = startCloudSocket(_host.c_str(), _port);
         if (!setupId) retry.failed(millis());
         return;

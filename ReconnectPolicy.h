@@ -23,7 +23,7 @@ public:
     delay = next / 2 + random() % (next - next / 2 + 1);
     next = next >= 150000 ? 300000 : next * 2;
   }
-#ifdef OTF_SECURE_CLOUD
+#if defined(OTF_SECURE_CLOUD) || defined(OTF_ESP32_WSS)
   // Intentional resource sharing preserves the failure-backoff history.
   void paused(uint32_t now) {connected=false;activity=false;since=now;delay=5000;}
 #endif

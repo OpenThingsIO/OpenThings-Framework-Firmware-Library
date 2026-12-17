@@ -16,6 +16,7 @@ FakeESP ESP;
 static const char *roots = "";
 const char *cloudTrustAnchors() { return roots; }
 static unsigned started, abandoned;
+bool cloudSetupReady() { return true; }
 uint32_t startCloudSocket(const char *, uint16_t) { return ++started; }
 bool takeCloudSocket(uint32_t id, NetworkClientSecure *&) {
   assert(id == started);
