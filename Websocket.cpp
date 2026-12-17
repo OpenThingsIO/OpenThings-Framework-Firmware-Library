@@ -1,4 +1,18 @@
 #include "Websocket.h"
+#ifdef OTF_ESP32_WSS
+#if WEBSOCKETS_VERSION_INT != 2007003
+#error "Recheck secure socket adoption against the new WebSockets client"
+#endif
+extern uint32_t startCloudSocket(const char *, uint16_t);
+extern bool takeCloudSocket(uint32_t, NetworkClientSecure *&);
+extern void abandonCloudSocket(uint32_t);
+void WebsocketClient::abandonSetup() {
+  if (!setupId) return;
+  abandonCloudSocket(setupId);
+  setupId = 0;
+  retry.failed(millis());
+}
+#endif
 
 #if defined(ESP32)
 #include <esp_random.h>
@@ -74,10 +88,33 @@ void WebsocketClient::poll() {
       retry.failed(millis());
     }
     if (!enableReconnect || !retry.ready(millis())) return;
-    attemptActive = true;
-    WebSocketsClient::setReconnectInterval(0);
-    WebSocketsClient::loop();
-    WebSocketsClient::setReconnectInterval(UINT32_MAX);
+#ifdef OTF_ESP32_WSS
+    if (_client.isSSL) {
+      // Never let loop() allocate a replacement without the time verifier.
+      if (!setupId) {
+        setupId = startCloudSocket(_host.c_str(), _port);
+        if (!setupId) retry.failed(millis());
+        return;
+      }
+      if (!takeCloudSocket(setupId, _client.ssl)) return;
+      setupId = 0;
+      attemptActive = true;
+      _client.tcp = _client.ssl;
+      if (_client.ssl) {
+        connectedCb();
+        _lastConnectionFail = 0;
+      } else {
+        connectFailedCb();
+        _lastConnectionFail = millis();
+      }
+    } else
+#endif
+    {
+      attemptActive = true;
+      WebSocketsClient::setReconnectInterval(0);
+      WebSocketsClient::loop();
+      WebSocketsClient::setReconnectInterval(UINT32_MAX);
+    }
   } else {
     // If TCP dies between our check and loop(), its reconnect path stays gated.
     _lastConnectionFail = millis();
@@ -107,7 +144,15 @@ void WebsocketClient::connect(WSInterfaceString host, int port, WSInterfaceStrin
 
 void WebsocketClient::connectSecure(WSInterfaceString host, int port, WSInterfaceString path) {
   close(false);
+#ifdef OTF_ESP32_WSS
+  extern const char *cloudTrustAnchors();
+  const char *roots = cloudTrustAnchors();
+  if (!roots || !*roots) return;
+  // 2.7.3's beginSslWithCA leaves the optional client key pair uninitialized.
+  WebSocketsClient::beginSslWithClientKey(host.c_str(), port, path.c_str(), roots, nullptr, nullptr);
+#else
   WebSocketsClient::beginSSL(host.c_str(), port, path.c_str());
+#endif
   enableReconnect = true;
   attemptActive = false;
   setReconnectInterval(reconnectInterval);

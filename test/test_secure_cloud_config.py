@@ -5,6 +5,9 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 cases = [
+    ('worker ESP32', 'SecureCloudConfig.h', ['ARDUINO', 'ESP32', 'OTF_ESP32_WSS'], True, ''),
+    ('worker Linux', 'SecureCloudConfig.h', ['OTF_ESP32_WSS'], False, 'requires Arduino ESP32'),
+    ('worker ESP8266', 'SecureCloudConfig.h', ['ARDUINO', 'ESP8266', 'OTF_ESP32_WSS'], False, 'requires Arduino ESP32'),
     ('config Linux normal', 'SecureCloudConfig.h', [], True, ''),
     ('config ESP32 normal', 'SecureCloudConfig.h', ['ARDUINO', 'ESP32'], True, ''),
     ('config supported', 'SecureCloudConfig.h', ['ARDUINO', 'ESP8266', 'OTF_SECURE_CLOUD'], True, ''),

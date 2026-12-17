@@ -14,6 +14,8 @@ OTF-Controller-Library/example/config.h
 /test/test_cloud_dispatch_linux
 /test/test_websocket_reconnect
 /test/test_websocket_reconnect_esp32
+/test/test_websocket_wss_esp32
+/test/test_wss_adoption
 /test/test_reconnect_loopback
 /test/test_local_headers_arduino
 /test/test_local_headers_linux

@@ -122,7 +122,7 @@ OpenThingsFramework::OpenThingsFramework(uint16_t webServerPort, const char* web
 
   if (useSsl) {
     OTF_DEBUG(F("Connecting to websocket with SSL\n"));
-#ifdef OTF_SECURE_CLOUD
+#if defined(OTF_SECURE_CLOUD) || defined(OTF_ESP32_WSS)
     webSocket->connectSecure(webSocketHost,webSocketPort,"/socket/v1?deviceKey="+deviceKey);
 #endif
   } else {
@@ -390,6 +390,9 @@ bool OpenThingsFramework::localServerLoop() {
 
 void OpenThingsFramework::loop(bool allowCloud) {
   if (processingCloud) return;
+#ifdef OTF_ESP32_WSS
+  if (!allowCloud && webSocket) webSocket->abandonSetup();
+#endif
   bool localClientActive = localServerLoop();
   if (!localClientActive && allowCloud && webSocket != nullptr) {
     webSocket->poll();

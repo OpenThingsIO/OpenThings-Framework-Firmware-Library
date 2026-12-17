@@ -54,6 +54,16 @@ typedef std::function<void(WSEvent_t type, uint8_t * payload, size_t length)> We
 #if defined(ARDUINO)
 class WebsocketClient : protected WebSocketsClient {
 public:
+  ~WebsocketClient() {
+    // The base destructor disconnects after our callback state is gone.
+    WebSocketsClient::onEvent(nullptr);
+#ifdef OTF_ESP32_WSS
+    abandonSetup();
+#endif
+  }
+#ifdef OTF_ESP32_WSS
+  void abandonSetup();
+#endif
   WebsocketClient() : WebSocketsClient() {
     // Set up a callback to handle incoming pings
     WebSocketsClient::onEvent([this](WStype_t type, uint8_t *payload, size_t length) {
@@ -116,6 +126,9 @@ public:
    * 
    */
   void close(bool reconnect = false) {
+#ifdef OTF_ESP32_WSS
+    abandonSetup();
+#endif
     enableReconnect = reconnect;
     WS_DEBUG("Closing connection\n");
     WebSocketsClient::disconnect();
@@ -206,6 +219,9 @@ public:
   bool end();
 
 private:
+#ifdef OTF_ESP32_WSS
+  uint32_t setupId = 0;
+#endif
   bool enableReconnect = false;
   uint32_t reconnectInterval = 5000;
   ReconnectPolicy retry;

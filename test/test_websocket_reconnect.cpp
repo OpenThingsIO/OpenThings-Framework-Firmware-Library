@@ -12,9 +12,26 @@ uint32_t millis() { return ReconnectTest::now; }
 uint32_t esp_random() { return 0x374b08a5; }
 long secureRandom(long maximum) { return esp_random() % maximum; }
 FakeESP ESP;
+#ifdef OTF_ESP32_WSS
+static const char *roots = "";
+const char *cloudTrustAnchors() { return roots; }
+static unsigned started, abandoned;
+uint32_t startCloudSocket(const char *, uint16_t) { return ++started; }
+bool takeCloudSocket(uint32_t id, NetworkClientSecure *&) {
+  assert(id == started);
+  return false;
+}
+void abandonCloudSocket(uint32_t id) {
+  assert(id == started);
+  ++abandoned;
+}
+#endif
 
 class Client : public WebsocketClient {
 public:
+#ifdef OTF_ESP32_WSS
+  bool verified() const { return verifiedSetup; }
+#endif
   void tick() { advancePeer(); poll(); }
   void dropTcp() { tcpUp = false; }
   void pong() { if (callback) callback(WStype_PONG, nullptr, 0); }
@@ -67,6 +84,25 @@ static void outage(ReconnectTest::Peer peer, uint32_t start = 60000,
 }
 int main() {
   using namespace ReconnectTest;
+#ifdef OTF_ESP32_WSS
+  {
+    Client client;
+    client.connectSecure("test.invalid", 443, "/socket");
+    assert(!client.verified());
+    roots = "test roots";
+    client.connectSecure("test.invalid", 443, "/socket");
+    assert(client.verified());
+    client.setReconnectInterval(5000);
+    run(client, 10000);
+    assert(started == 1);
+    client.abandonSetup();
+    client.abandonSetup();
+    assert(abandoned == 1);
+    run(client, 15000);
+    assert(started == 2);
+  }
+  assert(abandoned == 2);
+#endif
   // Identical random output (for example RF-off) still mixes in device identity.
   std::set<uint32_t> deviceStartup;
   for (uint32_t id = 1; id <= 100; ++id) {

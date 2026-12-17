@@ -15,7 +15,19 @@ enum WStype_t {
 };
 enum WSCstatus_t { WSC_NOT_CONNECTED, WSC_HEADER, WSC_CONNECTED };
 enum WSopcode_t { WSop_text, WSop_continuation };
-struct WSclient_t { WSCstatus_t status = WSC_NOT_CONNECTED; String cUrl; void *tcp = nullptr; };
+#ifdef OTF_ESP32_WSS
+#define WEBSOCKETS_VERSION_INT 2007003
+struct NetworkClientSecure {};
+#endif
+struct WSclient_t {
+  WSCstatus_t status = WSC_NOT_CONNECTED;
+  String cUrl;
+  void *tcp = nullptr;
+#ifdef OTF_ESP32_WSS
+  NetworkClientSecure *ssl = nullptr;
+  bool isSSL = false;
+#endif
+};
 
 class WebSockets {
 protected:
@@ -43,6 +55,7 @@ extern std::vector<uint32_t> disconnects;
 // clientIsConnected() cleanup, which stamps _lastConnectionFail again.
 class WebSocketsClient : public WebSockets {
 public:
+  ~WebSocketsClient() { disconnect(); }
   void enableHeartbeat(uint32_t interval, uint32_t timeout, uint8_t) {
     heartbeatInterval = interval;
     heartbeatTimeout = timeout;
@@ -55,6 +68,27 @@ public:
     _lastConnectionFail = 0;
   }
   void beginSSL(const char *, int, const char *) { begin("", 0, ""); }
+#ifdef OTF_ESP32_WSS
+  bool verifiedSetup = false;
+  String _host;
+  uint16_t _port = 0;
+  unsigned adopted = 0, failed = 0;
+  void connectedCb() {
+    ++adopted;
+    hasTcp = tcpUp = true;
+    _client.status = WSC_HEADER;
+    phaseStarted = ReconnectTest::now;
+  }
+  void connectFailedCb() { ++failed; }
+  void beginSslWithClientKey(const char *host, int port, const char *path, const char *roots,
+                             const char *cert, const char *key) {
+    verifiedSetup = roots && *roots && !cert && !key;
+    begin(host, port, path);
+    _client.isSSL = true;
+    _host = host;
+    _port = port;
+  }
+#endif
   void disconnect() {
     if (clientIsConnected(&_client)) clientDisconnect();
   }
@@ -120,6 +154,10 @@ protected:
     using namespace ReconnectTest;
     bool event = hasTcp;
     hasTcp = tcpUp = readableReply = false;
+#ifdef OTF_ESP32_WSS
+    delete _client.ssl;
+    _client.ssl = nullptr;
+#endif
     _client.tcp = nullptr;
     _client.status = WSC_NOT_CONNECTED;
     now += cleanupDuration;
